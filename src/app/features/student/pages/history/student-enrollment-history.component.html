@@ -3,11 +3,11 @@
   <div class="overflow-x-auto">
     <table class="w-full text-left text-sm text-gray-600">
       <thead class="bg-gray-100 text-xs uppercase text-gray-700"><tr>
-        <th class="px-4 py-3">Idioma</th><th class="px-4 py-3">Nivel</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3">Horario</th><th class="px-4 py-3">Fecha de matrícula</th><th class="px-4 py-3">Estado</th>
+        <th class="px-4 py-3">Idioma</th><th class="px-4 py-3">Nivel</th><th class="px-4 py-3">Grupo</th><th class="px-4 py-3">Horario</th><th class="px-4 py-3">Fecha de matrícula</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Acción</th>
       </tr></thead>
       <tbody>
         @if (rows().length === 0) {
-          <tr><td class="px-4 py-6 text-[#7c8691]" colspan="6">Aún no hay matrículas. Aparecerán cuando registres una.</td></tr>
+          <tr><td class="px-4 py-6 text-[#7c8691]" colspan="7">Aún no hay matrículas. Aparecerán cuando registres una.</td></tr>
         }
         @for (row of rows(); track row.id) {
           <tr class="border-b">
@@ -17,11 +17,20 @@
             <td class="px-4 py-3">{{ row.schedule }}</td>
             <td class="px-4 py-3">{{ row.enrolledAt | date:'dd/MM/yyyy' }}</td>
             <td class="px-4 py-3">{{ row.statusLabel }}</td>
+            <td class="px-4 py-3">
+              @if (row.status === 'PENDING_PAYMENT' && row.paymentId) {
+                <button class="font-semibold text-[#a9002d] hover:underline" type="button" (click)="choose(row)">Pagar ahora</button>
+              }
+            </td>
           </tr>
         }
       </tbody>
     </table>
   </div>
   <p class="mt-4 text-xs text-gray-500">La matrícula más reciente aparece arriba.</p>
+  @if (cart(); as item) {
+    <app-payment-summary [product]="item.product" [amount]="item.amount" payLabel="Pagar matrícula" continueRoute="/matricula" [paying]="paying()" (pay)="pay()" (remove)="clearCart()" />
+  }
   @if (message()) { <p class="mt-2 text-sm text-[#a9002d]" role="alert">{{ message() }}</p> }
+  <app-niubiz-checkout [session]="checkout()" />
 </div>

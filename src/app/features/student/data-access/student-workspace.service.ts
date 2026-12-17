@@ -29,17 +29,41 @@ export interface StudentEnrollment {
   readonly endsAt: string;
   readonly status: string;
   readonly statusLabel: string;
+  readonly paymentId: string | null;
   readonly enrolledAt: string;
+}
+
+export interface PaymentReceipt {
+  readonly outcome: 'APPROVED' | 'DENIED';
+  readonly purchaseNumber: string;
+  readonly card: string;
+  readonly amount: string;
+  readonly currency: string;
+  readonly transactionAt: string;
+  readonly declineReason: string;
 }
 
 export interface StudentPayment {
   readonly id: string;
   readonly correlative: string;
+  readonly purchaseNumber: string;
   readonly createdAt: string;
   readonly amount: string;
   readonly detail: string;
   readonly status: string;
   readonly statusLabel: string;
+  readonly invoicePdfUrl: string | null;
+  readonly receipt: PaymentReceipt | null;
+}
+
+export interface CheckoutSession {
+  readonly sessionKey: string;
+  readonly merchantId: string;
+  readonly purchaseNumber: string;
+  readonly amount: string;
+  readonly scriptUrl: string;
+  readonly returnUrl: string;
+  readonly timeoutUrl: string;
 }
 
 export interface StudentExam {
@@ -93,7 +117,71 @@ const asEnrollment = (item: unknown): StudentEnrollment | null => {
     endsAt: typeof item['endsAt'] === 'string' ? item['endsAt'] : '',
     status: typeof item['status'] === 'string' ? item['status'] : '',
     statusLabel: typeof item['statusLabel'] === 'string' ? item['statusLabel'] : '',
+    paymentId: typeof item['paymentId'] === 'string' ? item['paymentId'] : null,
     enrolledAt: typeof item['enrolledAt'] === 'string' ? item['enrolledAt'] : '',
+  };
+};
+
+const SCRIPT = /^https:\/\/static-content(?:-qas)?\.vnforapps\.com\/(?:v2\/js\/checkout\.js|env\/sandbox\/js\/checkout\.js)(?:\?qa=true)?$/u;
+const httpOrigin = (value: unknown): value is string => typeof value === 'string' && (value.startsWith('https://') || value.startsWith('http://localhost'));
+
+export const asCheckout = (value: unknown): CheckoutSession | null => {
+  if (!isRecord(value) || value['alreadyPaid'] === true) return null;
+  const sessionKey = value['sessionKey'];
+  const merchantId = value['merchantId'];
+  const purchaseNumber = value['purchaseNumber'];
+  const amount = value['amount'];
+  const scriptUrl = value['scriptUrl'];
+  const returnUrl = value['returnUrl'];
+  const timeoutUrl = value['timeoutUrl'];
+  if (typeof sessionKey !== 'string' || !/^[A-Za-z0-9+/=._-]{20,512}$/u.test(sessionKey)) return null;
+  if (typeof merchantId !== 'string' || !/^\d{6,16}$/u.test(merchantId)) return null;
+  if (typeof purchaseNumber !== 'string' || !/^\d{1,12}$/u.test(purchaseNumber)) return null;
+  if (typeof amount !== 'string' || !/^\d{1,5}\.\d{2}$/u.test(amount)) return null;
+  if (typeof scriptUrl !== 'string' || !SCRIPT.test(scriptUrl)) return null;
+  if (!httpOrigin(returnUrl) || !httpOrigin(timeoutUrl)) return null;
+  return { sessionKey, merchantId, purchaseNumber, amount, scriptUrl, returnUrl, timeoutUrl };
+};
+
+const asReceipt = (value: unknown): PaymentReceipt | null => {
+  if (!isRecord(value) || (value['outcome'] !== 'APPROVED' && value['outcome'] !== 'DENIED')) return null;
+  const purchaseNumber = value['purchaseNumber'];
+  if (typeof purchaseNumber !== 'string' || !/^\d{1,12}$/u.test(purchaseNumber)) return null;
+  const field = (key: string, max: number): string => {
+    const item = value[key];
+    return typeof item === 'string' && item.length <= max && !item.includes('<') ? item : '';
+  };
+  return {
+    outcome: value['outcome'],
+    purchaseNumber,
+    card: field('card', 64),
+    amount: field('amount', 16),
+    currency: field('currency', 3) || 'PEN',
+    transactionAt: field('transactionAt', 32),
+    declineReason: field('declineReason', 160),
+  };
+};
+
+export const formatGatewayDate = (value: string): string => {
+  if (!/^\d{12}$/u.test(value)) return value;
+  const year = Number(value.slice(0, 2)) > 70 ? `19${value.slice(0, 2)}` : `20${value.slice(0, 2)}`;
+  return `${value.slice(4, 6)}/${value.slice(2, 4)}/${year} ${value.slice(6, 8)}:${value.slice(8, 10)}:${value.slice(10, 12)}`;
+};
+
+const asPayment = (row: unknown): StudentPayment | null => {
+  if (!isRecord(row) || !TEXT(row['id'], 64) || !TEXT(row['correlative'], 32)) return null;
+  const pdf = typeof row['invoicePdfUrl'] === 'string' && row['invoicePdfUrl'].startsWith('https://') ? row['invoicePdfUrl'] : null;
+  return {
+    id: row['id'],
+    correlative: row['correlative'],
+    purchaseNumber: typeof row['purchaseNumber'] === 'string' ? row['purchaseNumber'] : '',
+    createdAt: typeof row['createdAt'] === 'string' ? row['createdAt'] : '',
+    amount: typeof row['amount'] === 'string' ? row['amount'] : '',
+    detail: typeof row['detail'] === 'string' ? row['detail'] : '',
+    status: typeof row['status'] === 'string' ? row['status'] : '',
+    statusLabel: typeof row['statusLabel'] === 'string' ? row['statusLabel'] : '',
+    invoicePdfUrl: pdf,
+    receipt: asReceipt(row['receipt']),
   };
 };
 
@@ -124,16 +212,8 @@ export class StudentWorkspaceService {
         return item ? [item] : [];
       }),
       payments: this.list(response, 'payments').flatMap((row) => {
-        if (!isRecord(row) || !TEXT(row['id'], 64) || !TEXT(row['correlative'], 32)) return [];
-        return [{
-          id: row['id'],
-          correlative: row['correlative'],
-          createdAt: typeof row['createdAt'] === 'string' ? row['createdAt'] : '',
-          amount: typeof row['amount'] === 'string' ? row['amount'] : '',
-          detail: typeof row['detail'] === 'string' ? row['detail'] : '',
-          status: typeof row['status'] === 'string' ? row['status'] : '',
-          statusLabel: typeof row['statusLabel'] === 'string' ? row['statusLabel'] : '',
-        }];
+        const item = asPayment(row);
+        return item ? [item] : [];
       }),
       exams: this.list(response, 'exams').flatMap((row) => {
         if (!isRecord(row) || !TEXT(row['id'], 64)) return [];
@@ -193,9 +273,27 @@ export class StudentWorkspaceService {
     };
   }
 
-  async enroll(groupId: string): Promise<string> {
+  async enroll(groupId: string): Promise<{ notice: string; checkout: CheckoutSession | null; checkoutError: string | null }> {
     const response = await firstValueFrom(this.http.post<unknown>(`${this.url}/enroll`, { groupId, acceptedTerms: true }));
-    return isRecord(response) && typeof response['notice'] === 'string' ? response['notice'] : 'Solicitud registrada.';
+    const checkoutError = isRecord(response) && typeof response['checkoutError'] === 'string' ? response['checkoutError'] : null;
+    return {
+      notice: isRecord(response) && typeof response['notice'] === 'string' ? response['notice'] : 'Solicitud registrada.',
+      checkout: asCheckout(isRecord(response) ? response['checkout'] : null),
+      checkoutError: checkoutError && checkoutError.length < 180 && !checkoutError.includes('<') ? checkoutError : null,
+    };
+  }
+
+  async checkout(paymentId: string): Promise<CheckoutSession | null> {
+    const response = await firstValueFrom(this.http.post<unknown>(`${this.url}/payments/${paymentId}/checkout`, {}));
+    if (isRecord(response) && response['alreadyPaid'] === true) return null;
+    const session = asCheckout(response);
+    if (!session) throw new Error('La pasarela no devolvió una sesión válida.');
+    return session;
+  }
+
+  async syncPayment(paymentId: string): Promise<StudentPayment | null> {
+    const response = await firstValueFrom(this.http.post<unknown>(`${this.url}/payments/${paymentId}/sync`, {}));
+    return asPayment(response);
   }
 
   async wait(groupId: string): Promise<void> {
@@ -210,7 +308,7 @@ export class StudentWorkspaceService {
     return { upcoming, amount: isRecord(response) && typeof response['amount'] === 'string' ? response['amount'] : null };
   }
 
-  async registerExam(language: string): Promise<{ notice: string; exam: StudentExam | null; documentNumber: string; name: string }> {
+  async registerExam(language: string): Promise<{ notice: string; exam: StudentExam | null; documentNumber: string; name: string; checkout: CheckoutSession | null }> {
     const response = await firstValueFrom(this.http.post<unknown>(`${this.url}/exams`, { language, acceptedTerms: true }));
     const exam = isRecord(response) ? response['exam'] : null;
     const student = isRecord(response) && isRecord(response['student']) ? response['student'] : {};
@@ -227,6 +325,7 @@ export class StudentWorkspaceService {
       exam: parsed,
       documentNumber: typeof student['documentNumber'] === 'string' ? student['documentNumber'] : '',
       name: typeof student['name'] === 'string' ? student['name'] : '',
+      checkout: asCheckout(isRecord(response) ? response['checkout'] : null),
     };
   }
 

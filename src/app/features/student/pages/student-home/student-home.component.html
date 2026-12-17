@@ -90,6 +90,9 @@
         </div>
       }
     </section>
+    <footer class="px-6 pb-10 lg:ml-72 lg:px-14">
+      <app-campus-contact />
+    </footer>
     <aside class="absolute right-0 top-18 z-20 flex w-[min(100%,18rem)] flex-col rounded-bl-2xl bg-[#eed6db] px-4 py-4 text-[#1e1e1e] shadow-lg transition-transform sm:top-20 sm:w-72" [class.translate-x-full]="!profileOpen()" aria-label="Perfil de usuario" (click)="$event.stopPropagation()">
       <a class="flex items-center gap-3 rounded-xl px-1 py-1 transition hover:bg-white/40" routerLink="/perfil" (click)="closePanels()">
         <img class="size-9 shrink-0" src="/assets/layout/menu-profile.svg" alt="" />

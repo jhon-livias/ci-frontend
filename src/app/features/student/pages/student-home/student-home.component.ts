@@ -12,6 +12,7 @@ import { StudentExamsComponent } from '../exams/student-exams.component';
 import { StudentEnrollmentHistoryComponent } from '../history/student-enrollment-history.component';
 import { StudentHomeDashboardComponent } from '../home/student-home-dashboard.component';
 import { StudentPaymentsComponent } from '../payments/student-payments.component';
+import { CampusContactComponent } from '../../../../shared/ui/campus-contact/campus-contact.component';
 
 type StudentNavIcon = 'home' | 'enroll' | 'history' | 'academic' | 'payments' | 'exams';
 type StudentSection = 'home' | 'enroll' | 'history' | 'academic' | 'course' | 'payments' | 'exams' | 'profile';
@@ -19,7 +20,7 @@ type StudentSection = 'home' | 'enroll' | 'history' | 'academic' | 'course' | 'p
 @Component({
   imports: [
     NgTemplateOutlet, RouterLink, AccountProfileComponent, StudentHomeDashboardComponent, StudentEnrollComponent,
-    StudentEnrollmentHistoryComponent, StudentAcademicHistoryComponent, StudentCourseDetailComponent, StudentPaymentsComponent, StudentExamsComponent,
+    StudentEnrollmentHistoryComponent, StudentAcademicHistoryComponent, StudentCourseDetailComponent, StudentPaymentsComponent, StudentExamsComponent, CampusContactComponent,
   ],
   templateUrl: './student-home.component.html',
 })

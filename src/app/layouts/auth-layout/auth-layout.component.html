@@ -1,4 +1,4 @@
-<main class="relative grid min-h-dvh place-items-center overflow-hidden bg-[#5e5254] px-4 py-8 font-[var(--font-geist)] sm:px-8">
+<main class="relative grid min-h-dvh place-items-center overflow-x-hidden overflow-y-auto bg-[#5e5254] px-4 py-8 font-[var(--font-geist)] sm:px-8">
   <img
     ngSrc="/assets/auth/login/background-administrativo.png"
     width="1600"
@@ -9,8 +9,9 @@
   />
   <div class="absolute inset-0 bg-[#5e5254]/70" aria-hidden="true"></div>
 
+  <div class="relative flex w-full max-w-[916px] flex-col gap-6">
   <section
-    class="relative grid w-full max-w-[916px] overflow-hidden rounded-[20px] bg-white shadow-[0_8px_24px_rgb(0_0_0_/_24%)] lg:grid-cols-2"
+    class="grid w-full overflow-hidden rounded-[20px] bg-white shadow-[0_8px_24px_rgb(0_0_0_/_24%)] lg:grid-cols-2"
     aria-label="Centro de Idiomas UPRIT"
   >
     <aside class="relative hidden min-h-[775px] overflow-hidden bg-white lg:block" aria-label="Bienvenida">
@@ -60,4 +61,6 @@
       </div>
     </div>
   </section>
+  <app-campus-contact />
+  </div>
 </main>

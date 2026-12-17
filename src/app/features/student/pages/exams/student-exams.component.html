@@ -21,16 +21,21 @@
       <strong>Costo del examen: {{ amount() ? 'S/ ' + amount() : 'Tarifa no configurada' }}</strong><br />
       <span class="text-xs">Después de registrar y confirmar el pago se podrá consultar el resultado cuando sea publicado.</span>
     </div>
-    <label class="mt-5 flex items-start gap-3 text-sm text-gray-700">
-      <input class="mt-1 accent-[#a9002d]" type="checkbox" [checked]="terms()" (change)="onTerms($event)" />
-      <span>Acepto los <button class="font-semibold text-[#a9002d] hover:underline" type="button" (click)="termsOpen.set(true)">Términos y condiciones</button> del examen de suficiencia.</span>
-    </label>
-    <div class="mt-6">
-      <ui-button type="button" [disabled]="!language() || !terms() || !amount() || loading()" (click)="register()">Pagar y registrar examen</ui-button>
-    </div>
+    @if (language()) {
+      <app-payment-summary
+        [product]="'Examen de suficiencia · ' + language()"
+        [amount]="amount()"
+        payLabel="Pagar y registrar examen"
+        continueRoute="/matricula"
+        [paying]="loading()"
+        (pay)="register()"
+        (remove)="clearLanguage()"
+      />
+    }
     @if (message()) {
       <p class="mt-4 text-sm" [class.text-[#a9002d]]="tone() === 'error'" [class.text-green-700]="tone() === 'ok'" role="status">{{ message() }}</p>
     }
+    <app-niubiz-checkout [session]="checkout()" />
     @if (registered(); as exam) {
       <h3 class="mt-8 mb-3 text-lg font-bold text-gray-800">Datos del examen registrado</h3>
       <div class="overflow-x-auto rounded-lg border">
@@ -51,21 +56,3 @@
     }
   </div>
 </div>
-@if (termsOpen()) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-    <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white">
-      <div class="flex items-center justify-between border-b p-5">
-        <h3 class="text-lg font-bold">Términos y condiciones del examen</h3>
-        <button type="button" (click)="termsOpen.set(false)" aria-label="Cerrar">&times;</button>
-      </div>
-      <div class="space-y-3 p-6 text-sm text-gray-600">
-        <p>El examen de suficiencia evalúa los conocimientos del estudiante en el idioma seleccionado.</p>
-        <p>El resultado se expresa en una escala de 1 a 100 y determinará el nivel correspondiente para la matrícula.</p>
-        <p>El pago corresponde al derecho de evaluación. Queda pendiente hasta que la pasarela lo confirme.</p>
-      </div>
-      <div class="flex justify-end border-t p-4">
-        <ui-button type="button" (click)="termsOpen.set(false)">Cerrar</ui-button>
-      </div>
-    </div>
-  </div>
-}

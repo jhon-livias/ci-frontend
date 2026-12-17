@@ -14,11 +14,14 @@
   background: var(--color-surface);
 }
 
-.header .container,
-.footer .container {
+.header .container {
   display: flex;
   align-items: center;
   min-height: 4.5rem;
+}
+
+.footer-contact {
+  padding-block: 1.5rem;
 }
 
 .main {

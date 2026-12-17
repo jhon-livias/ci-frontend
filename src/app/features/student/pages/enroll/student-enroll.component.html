@@ -14,18 +14,32 @@
     <h3 class="mb-3 text-lg font-bold text-gray-800">Última matrícula registrada en {{ language() }}</h3>
     <div class="mb-6 overflow-x-auto rounded-lg border">
       <table class="w-full text-left text-sm">
-        <thead class="bg-gray-100 text-gray-700"><tr><th class="p-3">Fecha</th><th class="p-3">Grupo</th><th class="p-3">Nivel</th><th class="p-3">Horario</th><th class="p-3">Estado</th></tr></thead>
+        <thead class="bg-gray-100 text-gray-700"><tr><th class="p-3">Fecha</th><th class="p-3">Grupo</th><th class="p-3">Nivel</th><th class="p-3">Horario</th><th class="p-3">Estado</th><th class="p-3">Pago</th></tr></thead>
         <tbody>
           @if (last(); as row) {
-            <tr class="border-t"><td class="p-3">{{ row.enrolledAt | date:'dd/MM/yyyy' }}</td><td class="p-3 font-semibold">{{ row.groupCode }}</td><td class="p-3">{{ row.level }}</td><td class="p-3">{{ row.schedule }}</td><td class="p-3">{{ row.statusLabel }}</td></tr>
+            <tr class="border-t">
+              <td class="p-3">{{ row.enrolledAt | date:'dd/MM/yyyy' }}</td>
+              <td class="p-3 font-semibold">{{ row.groupCode }}</td>
+              <td class="p-3">{{ row.level }}</td>
+              <td class="p-3">{{ row.schedule }}</td>
+              <td class="p-3">{{ row.statusLabel }}</td>
+              <td class="p-3">
+                @if (row.status === 'PENDING_PAYMENT') {
+                  <button class="font-semibold text-[#a9002d] hover:underline" type="button" (click)="payPending()">Pagar ahora</button>
+                }
+              </td>
+            </tr>
           } @else {
-            <tr class="border-t"><td class="p-4 text-center text-gray-500" colspan="5">No hay matrículas anteriores en este idioma. Se mostrarán los grupos del nivel inicial.</td></tr>
+            <tr class="border-t"><td class="p-4 text-center text-gray-500" colspan="6">No hay matrículas anteriores en este idioma. Se mostrarán los grupos del nivel inicial.</td></tr>
           }
         </tbody>
       </table>
     </div>
-    @if (blocked()) {
-      <p class="text-sm text-[#a9002d]">Ya tienes una matrícula en curso para este idioma.</p>
+      @if (blocked()) {
+      <p class="text-sm text-[#a9002d]">Ya tienes una matrícula en curso para este idioma. Si cierras esta página, el cobro sigue en Historial de matrículas y en Historial de pagos.</p>
+      @if (pendingCart(); as cart) {
+        <app-payment-summary [product]="cart.product" [amount]="cart.amount" payLabel="Pagar matrícula" continueRoute="/examenes" [paying]="loading()" (pay)="confirmPending()" (remove)="clearPending()" />
+      }
     } @else if (!nextLevel()) {
       <p class="text-sm text-[#7c8691]">Ya completaste los niveles disponibles de este idioma.</p>
     } @else {
@@ -62,35 +76,21 @@
           </tbody>
         </table>
       </div>
-      <label class="mt-6 flex items-start gap-3 text-sm text-gray-700">
-        <input class="mt-1 accent-[#a9002d]" type="checkbox" [checked]="terms()" (change)="onTerms($event)" />
-        <span>Acepto los <button class="font-semibold text-[#a9002d] hover:underline" type="button" (click)="termsOpen.set(true)">Términos y condiciones</button> del proceso de matrícula.</span>
-      </label>
-      <div class="mt-6 flex justify-end">
-        <ui-button type="button" [disabled]="!terms() || !selected() || loading()" (click)="enroll()">Pagar matrícula</ui-button>
-      </div>
+      @if (chosen(); as group) {
+        <app-payment-summary
+          [product]="'Matrícula ' + language() + ' ' + group.level + ' · ' + group.code"
+          [amount]="group.amount"
+          payLabel="Pagar matrícula"
+          continueRoute="/examenes"
+          [paying]="loading()"
+          (pay)="enroll()"
+          (remove)="selected.set('')"
+        />
+      }
     }
   }
   @if (message()) {
     <p class="mt-4 text-sm" [class.text-[#a9002d]]="tone() === 'error'" [class.text-green-700]="tone() === 'ok'" role="status">{{ message() }}</p>
   }
+  <app-niubiz-checkout [session]="checkout()" />
 </div>
-@if (termsOpen()) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-    <div class="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white">
-      <div class="flex items-center justify-between border-b p-5">
-        <h3 class="text-lg font-bold">Términos y condiciones de matrícula</h3>
-        <button type="button" (click)="termsOpen.set(false)" aria-label="Cerrar">&times;</button>
-      </div>
-      <div class="space-y-3 p-6 text-sm text-gray-600">
-        <p>La matrícula queda sujeta a la disponibilidad y apertura del grupo seleccionado.</p>
-        <p>Los grupos se abren con el mínimo y el máximo de estudiantes definidos por el centro.</p>
-        <p>Si no se alcanza el mínimo, la fecha de inicio podrá reprogramarse.</p>
-        <p>El cobro se confirma cuando la pasarela de pago lo autorice. Hasta entonces la matrícula queda pendiente de pago.</p>
-      </div>
-      <div class="flex justify-end border-t p-4">
-        <ui-button type="button" (click)="termsOpen.set(false)">Cerrar</ui-button>
-      </div>
-    </div>
-  </div>
-}

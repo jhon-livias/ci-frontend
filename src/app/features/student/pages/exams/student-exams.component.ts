@@ -1,12 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 
-import { StudentWorkspaceService, type StudentExam } from '../../data-access/student-workspace.service';
-import { UiButtonComponent } from '../../../../shared/ui/button/ui-button.component';
+import { StudentWorkspaceService, type CheckoutSession, type StudentExam } from '../../data-access/student-workspace.service';
+import { NiubizCheckoutComponent } from '../checkout/niubiz-checkout.component';
+import { PaymentSummaryComponent } from '../checkout/payment-summary.component';
 
 @Component({
   selector: 'app-student-exams',
-  imports: [DatePipe, UiButtonComponent],
+  imports: [DatePipe, NiubizCheckoutComponent, PaymentSummaryComponent],
   templateUrl: './student-exams.component.html',
 })
 export class StudentExamsComponent implements OnInit {
@@ -15,12 +16,11 @@ export class StudentExamsComponent implements OnInit {
   protected readonly language = signal('');
   protected readonly upcoming = signal<string | null>(null);
   protected readonly amount = signal<string | null>(null);
-  protected readonly terms = signal(false);
-  protected readonly termsOpen = signal(false);
   protected readonly registered = signal<StudentExam | null>(null);
   protected readonly identity = signal({ documentNumber: '', name: '' });
   protected readonly message = signal('');
   protected readonly tone = signal<'ok' | 'error'>('ok');
+  protected readonly checkout = signal<CheckoutSession | null>(null);
   protected readonly loading = signal(false);
 
   ngOnInit(): void {
@@ -33,17 +33,19 @@ export class StudentExamsComponent implements OnInit {
     void this.refreshDate(value);
   }
 
-  protected onTerms(event: Event): void {
-    this.terms.set((event.target as HTMLInputElement).checked);
+  protected clearLanguage(): void {
+    this.language.set('');
+    this.checkout.set(null);
   }
 
   protected async register(): Promise<void> {
-    if (!this.language() || !this.terms()) return;
+    if (!this.language()) return;
     this.loading.set(true);
     try {
       const result = await this.api.registerExam(this.language());
       this.registered.set(result.exam);
       this.identity.set({ documentNumber: result.documentNumber, name: result.name });
+      this.checkout.set(result.checkout);
       this.tone.set('ok');
       this.message.set(result.notice);
     } catch {
