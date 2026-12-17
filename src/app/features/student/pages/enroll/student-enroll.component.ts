@@ -5,6 +5,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { StudentWorkspaceService, type CheckoutSession, type OfferedGroup, type StudentEnrollment, type StudentPayment } from '../../data-access/student-workspace.service';
 import { UiButtonComponent } from '../../../../shared/ui/button/ui-button.component';
 import { NiubizCheckoutComponent } from '../checkout/niubiz-checkout.component';
+import { PayerDetailsDialogComponent, payerDetailsMissing } from '../checkout/payer-details-dialog.component';
 import { PaymentSummaryComponent } from '../checkout/payment-summary.component';
 
 const gatewayMessage = (error: unknown): string => {
@@ -17,7 +18,7 @@ const gatewayMessage = (error: unknown): string => {
 
 @Component({
   selector: 'app-student-enroll',
-  imports: [DatePipe, UiButtonComponent, NiubizCheckoutComponent, PaymentSummaryComponent],
+  imports: [DatePipe, UiButtonComponent, NiubizCheckoutComponent, PayerDetailsDialogComponent, PaymentSummaryComponent],
   templateUrl: './student-enroll.component.html',
 })
 export class StudentEnrollComponent implements OnInit {
@@ -36,6 +37,7 @@ export class StudentEnrollComponent implements OnInit {
   protected readonly message = signal('');
   protected readonly tone = signal<'ok' | 'error'>('ok');
   protected readonly checkout = signal<CheckoutSession | null>(null);
+  protected readonly payerOpen = signal(false);
 
   ngOnInit(): void {
     void this.boot();
@@ -78,8 +80,10 @@ export class StudentEnrollComponent implements OnInit {
       const result = await this.api.enroll(groupId);
       await this.onLanguage(this.language());
       if (result.checkout) this.checkout.set(result.checkout);
+      const notice = result.checkoutError ?? result.notice;
       this.tone.set(result.checkout ? 'ok' : 'error');
-      this.message.set(result.checkoutError ?? result.notice);
+      this.message.set(notice);
+      this.payerOpen.set(!result.checkout && payerDetailsMissing(notice));
     } catch {
       this.tone.set('error');
       this.message.set('No se pudo registrar la matrícula.');
@@ -121,6 +125,11 @@ export class StudentEnrollComponent implements OnInit {
     return payments.find((row) => row.status === 'PENDING' && row.detail.includes(enrollment.groupCode));
   }
 
+  protected async savedPayer(): Promise<void> {
+    this.payerOpen.set(false);
+    await this.confirmPending();
+  }
+
   protected async confirmPending(): Promise<void> {
     const cart = this.pendingCart();
     if (!cart) return;
@@ -137,8 +146,10 @@ export class StudentEnrollComponent implements OnInit {
       this.message.set('Continúa en la pasarela para completar el pago.');
       this.tone.set('ok');
     } catch (error) {
-      this.message.set(gatewayMessage(error));
+      const notice = gatewayMessage(error);
+      this.message.set(notice);
       this.tone.set('error');
+      this.payerOpen.set(payerDetailsMissing(notice));
     } finally {
       this.loading.set(false);
     }

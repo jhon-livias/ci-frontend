@@ -3,11 +3,12 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { StudentWorkspaceService, type CheckoutSession, type StudentExam } from '../../data-access/student-workspace.service';
 import { NiubizCheckoutComponent } from '../checkout/niubiz-checkout.component';
+import { PayerDetailsDialogComponent, payerDetailsMissing } from '../checkout/payer-details-dialog.component';
 import { PaymentSummaryComponent } from '../checkout/payment-summary.component';
 
 @Component({
   selector: 'app-student-exams',
-  imports: [DatePipe, NiubizCheckoutComponent, PaymentSummaryComponent],
+  imports: [DatePipe, NiubizCheckoutComponent, PayerDetailsDialogComponent, PaymentSummaryComponent],
   templateUrl: './student-exams.component.html',
 })
 export class StudentExamsComponent implements OnInit {
@@ -21,6 +22,8 @@ export class StudentExamsComponent implements OnInit {
   protected readonly message = signal('');
   protected readonly tone = signal<'ok' | 'error'>('ok');
   protected readonly checkout = signal<CheckoutSession | null>(null);
+  protected readonly payerOpen = signal(false);
+  private readonly paymentId = signal<string | null>(null);
   protected readonly loading = signal(false);
 
   ngOnInit(): void {
@@ -38,6 +41,27 @@ export class StudentExamsComponent implements OnInit {
     this.checkout.set(null);
   }
 
+  protected async savedPayer(): Promise<void> {
+    this.payerOpen.set(false);
+    const paymentId = this.paymentId();
+    if (!paymentId) {
+      await this.register();
+      return;
+    }
+    this.loading.set(true);
+    try {
+      const session = await this.api.checkout(paymentId);
+      this.checkout.set(session);
+      this.tone.set(session ? 'ok' : 'error');
+      this.message.set(session ? 'Continúa en la pasarela para completar el pago.' : 'Este pago ya fue confirmado.');
+    } catch {
+      this.tone.set('error');
+      this.message.set('No se pudo abrir la pasarela.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
   protected async register(): Promise<void> {
     if (!this.language()) return;
     this.loading.set(true);
@@ -45,9 +69,12 @@ export class StudentExamsComponent implements OnInit {
       const result = await this.api.registerExam(this.language());
       this.registered.set(result.exam);
       this.identity.set({ documentNumber: result.documentNumber, name: result.name });
+      this.paymentId.set(result.paymentId);
       this.checkout.set(result.checkout);
-      this.tone.set('ok');
-      this.message.set(result.notice);
+      const notice = result.checkoutError ?? result.notice;
+      this.tone.set(result.checkout ? 'ok' : 'error');
+      this.message.set(notice);
+      this.payerOpen.set(!result.checkout && payerDetailsMissing(notice));
     } catch {
       this.tone.set('error');
       this.message.set('No se pudo registrar el examen.');

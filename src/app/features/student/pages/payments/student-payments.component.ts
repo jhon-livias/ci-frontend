@@ -1,14 +1,16 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { formatGatewayDate, StudentWorkspaceService, type CheckoutSession, type PaymentReceipt, type StudentPayment } from '../../data-access/student-workspace.service';
 import { NiubizCheckoutComponent } from '../checkout/niubiz-checkout.component';
+import { PayerDetailsDialogComponent, payerDetailsMissing } from '../checkout/payer-details-dialog.component';
 import { PaymentSummaryComponent } from '../checkout/payment-summary.component';
 
 @Component({
   selector: 'app-student-payments',
-  imports: [DatePipe, NiubizCheckoutComponent, PaymentSummaryComponent],
+  imports: [DatePipe, NiubizCheckoutComponent, PayerDetailsDialogComponent, PaymentSummaryComponent],
   templateUrl: './student-payments.component.html',
 })
 export class StudentPaymentsComponent implements OnInit {
@@ -20,6 +22,7 @@ export class StudentPaymentsComponent implements OnInit {
   protected readonly cart = signal<StudentPayment | null>(null);
   protected readonly paying = signal(false);
   protected readonly message = signal('');
+  protected readonly payerOpen = signal(false);
   protected readonly result = signal<PaymentReceipt | null>(null);
   protected readonly when = formatGatewayDate;
 
@@ -53,8 +56,10 @@ export class StudentPaymentsComponent implements OnInit {
         return;
       }
       this.checkout.set(session);
-    } catch {
-      this.message.set('No se pudo abrir la pasarela. Completa tu DNI y dirección en el perfil.');
+    } catch (error) {
+      const notice = error instanceof HttpErrorResponse && typeof error.error?.message === 'string' ? error.error.message : 'No se pudo abrir la pasarela. Completa tu DNI y dirección en el perfil.';
+      this.message.set(notice);
+      this.payerOpen.set(payerDetailsMissing(notice));
     } finally {
       this.paying.set(false);
     }

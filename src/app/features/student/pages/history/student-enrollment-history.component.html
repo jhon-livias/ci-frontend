@@ -33,4 +33,5 @@
   }
   @if (message()) { <p class="mt-2 text-sm text-[#a9002d]" role="alert">{{ message() }}</p> }
   <app-niubiz-checkout [session]="checkout()" />
+  <app-payer-details-dialog [open]="payerOpen()" (closed)="payerOpen.set(false)" (saved)="payerOpen.set(false); pay()" />
 </div>

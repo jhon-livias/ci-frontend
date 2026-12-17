@@ -51,7 +51,8 @@
     </dl>
   </section>
 }
-<app-niubiz-checkout [session]="checkout()" />
+  <app-niubiz-checkout [session]="checkout()" />
+  <app-payer-details-dialog [open]="payerOpen()" (closed)="payerOpen.set(false)" (saved)="payerOpen.set(false); pay()" />
 @if (preview(); as row) {
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <div class="w-full max-w-lg overflow-hidden rounded-lg bg-white">

@@ -58,6 +58,12 @@ export class AccountProfileService {
     return result;
   }
 
+  async updatePayer(draft: { documentNumber: string; personalEmail: string; address: string }): Promise<AccountProfile> {
+    const result = await firstValueFrom(this.http.patch<unknown>('/api/v1/auth/profile/payer', draft));
+    if (!isProfile(result)) throw new Error('Respuesta inválida');
+    return result;
+  }
+
   message(error: unknown, fallback: string): string {
     if (error instanceof HttpErrorResponse) {
       const message = error.error?.message;

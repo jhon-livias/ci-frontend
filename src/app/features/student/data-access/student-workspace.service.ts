@@ -308,7 +308,7 @@ export class StudentWorkspaceService {
     return { upcoming, amount: isRecord(response) && typeof response['amount'] === 'string' ? response['amount'] : null };
   }
 
-  async registerExam(language: string): Promise<{ notice: string; exam: StudentExam | null; documentNumber: string; name: string; checkout: CheckoutSession | null }> {
+  async registerExam(language: string): Promise<{ notice: string; checkoutError: string | null; exam: StudentExam | null; paymentId: string | null; documentNumber: string; name: string; checkout: CheckoutSession | null }> {
     const response = await firstValueFrom(this.http.post<unknown>(`${this.url}/exams`, { language, acceptedTerms: true }));
     const exam = isRecord(response) ? response['exam'] : null;
     const student = isRecord(response) && isRecord(response['student']) ? response['student'] : {};
@@ -320,9 +320,12 @@ export class StudentWorkspaceService {
       meetUrl: typeof exam['meetUrl'] === 'string' ? exam['meetUrl'] : '',
       status: typeof exam['status'] === 'string' ? exam['status'] : '',
     } : null;
+    const checkoutError = isRecord(response) && typeof response['checkoutError'] === 'string' ? response['checkoutError'] : null;
     return {
       notice: isRecord(response) && typeof response['notice'] === 'string' ? response['notice'] : 'Solicitud registrada.',
+      checkoutError: checkoutError && checkoutError.length < 180 && !checkoutError.includes('<') ? checkoutError : null,
       exam: parsed,
+      paymentId: isRecord(response) && isRecord(response['payment']) && typeof response['payment']['id'] === 'string' ? response['payment']['id'] : null,
       documentNumber: typeof student['documentNumber'] === 'string' ? student['documentNumber'] : '',
       name: typeof student['name'] === 'string' ? student['name'] : '',
       checkout: asCheckout(isRecord(response) ? response['checkout'] : null),

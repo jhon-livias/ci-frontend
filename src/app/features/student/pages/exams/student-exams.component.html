@@ -36,6 +36,7 @@
       <p class="mt-4 text-sm" [class.text-[#a9002d]]="tone() === 'error'" [class.text-green-700]="tone() === 'ok'" role="status">{{ message() }}</p>
     }
     <app-niubiz-checkout [session]="checkout()" />
+    <app-payer-details-dialog [open]="payerOpen()" (closed)="payerOpen.set(false)" (saved)="savedPayer()" />
     @if (registered(); as exam) {
       <h3 class="mt-8 mb-3 text-lg font-bold text-gray-800">Datos del examen registrado</h3>
       <div class="overflow-x-auto rounded-lg border">

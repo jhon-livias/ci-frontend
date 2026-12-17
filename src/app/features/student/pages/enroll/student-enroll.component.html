@@ -93,4 +93,5 @@
     <p class="mt-4 text-sm" [class.text-[#a9002d]]="tone() === 'error'" [class.text-green-700]="tone() === 'ok'" role="status">{{ message() }}</p>
   }
   <app-niubiz-checkout [session]="checkout()" />
+  <app-payer-details-dialog [open]="payerOpen()" (closed)="payerOpen.set(false)" (saved)="savedPayer()" />
 </div>

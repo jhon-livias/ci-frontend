@@ -1,13 +1,15 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { StudentWorkspaceService, type CheckoutSession, type StudentEnrollment } from '../../data-access/student-workspace.service';
 import { NiubizCheckoutComponent } from '../checkout/niubiz-checkout.component';
+import { PayerDetailsDialogComponent, payerDetailsMissing } from '../checkout/payer-details-dialog.component';
 import { PaymentSummaryComponent } from '../checkout/payment-summary.component';
 
 @Component({
   selector: 'app-student-enrollment-history',
-  imports: [DatePipe, NiubizCheckoutComponent, PaymentSummaryComponent],
+  imports: [DatePipe, NiubizCheckoutComponent, PayerDetailsDialogComponent, PaymentSummaryComponent],
   templateUrl: './student-enrollment-history.component.html',
 })
 export class StudentEnrollmentHistoryComponent implements OnInit {
@@ -17,6 +19,7 @@ export class StudentEnrollmentHistoryComponent implements OnInit {
   protected readonly cart = signal<{ product: string; amount: string; paymentId: string } | null>(null);
   protected readonly paying = signal(false);
   protected readonly message = signal('');
+  protected readonly payerOpen = signal(false);
 
   protected clearCart(): void {
     this.cart.set(null);
@@ -50,8 +53,10 @@ export class StudentEnrollmentHistoryComponent implements OnInit {
       this.checkout.set(session);
       this.message.set(session ? 'Continúa en la pasarela para completar el pago.' : 'Este pago ya fue confirmado.');
       if (!session) this.cart.set(null);
-    } catch {
-      this.message.set('No se pudo abrir la pasarela. Completa tu DNI y dirección en el perfil.');
+    } catch (error) {
+      const notice = error instanceof HttpErrorResponse && typeof error.error?.message === 'string' ? error.error.message : 'No se pudo abrir la pasarela. Completa tu DNI y dirección en el perfil.';
+      this.message.set(notice);
+      this.payerOpen.set(payerDetailsMissing(notice));
     } finally {
       this.paying.set(false);
     }

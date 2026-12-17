@@ -38,9 +38,16 @@ export class NiubizCheckoutComponent {
       const form = this.form()?.nativeElement;
       if (!current || !form) return;
       form.replaceChildren();
+      const scope = window as Window & { VisanetCheckout?: unknown };
+      delete scope.VisanetCheckout;
       const script = document.createElement('script');
-      script.src = niubizScriptUrl(current.scriptUrl);
-      script.async = true;
+      script.async = false;
+      try {
+        script.src = niubizScriptUrl(current.scriptUrl);
+      } catch {
+        form.textContent = 'No se pudo cargar el formulario de Niubiz. Recarga la página e inténtalo otra vez.';
+        return;
+      }
       script.setAttribute('data-sessiontoken', current.sessionKey);
       script.setAttribute('data-channel', 'web');
       script.setAttribute('data-merchantid', current.merchantId);
